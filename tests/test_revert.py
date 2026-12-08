@@ -4,9 +4,12 @@ write that restores it and sends it through the gate, held and state-bound.
 Run against the real filesystem server as the upstream."""
 
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
@@ -149,3 +152,30 @@ def test_revert_restores_an_approved_write_through_the_gate(tmp_path):
         assert v["accepted"] and v["refused"] == 2
     finally:
         up.close()
+
+
+def test_a_call_no_person_released_leaves_no_file_content_in_the_store(tmp_path):
+    # Only a held change can be undone, so only a held change has a sidecar. The
+    # state a call left is kept for that undo and for nothing else: without a
+    # sidecar it is file content nobody can use (found 2026-12-08: the store on
+    # the hook path held the after-state of every allowed write).
+    store = SnapshotStore(str(tmp_path / "snap"))
+    store.record_post("d-allowed", "c" * 64, b"content of a file a rule allowed\n")
+    assert not (tmp_path / "snap").exists() or list((tmp_path / "snap").iterdir()) == []
+    f = tmp_path / "n.md"; f.write_bytes(b"one\n")
+    store.put("d-held", describe(str(f), b"one\n"), b"one\n", "write_file", {"path": str(f), "content": "two\n"})
+    post = state_sha256(describe(str(f), b"two\n"))
+    store.record_post("d-held", post, b"two\n")
+    assert (tmp_path / "snap" / (post + ".bin")).read_bytes() == b"two\n"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes")
+def test_everything_in_the_store_is_readable_by_its_owner_only(tmp_path):
+    store = SnapshotStore(str(tmp_path / "snap"))
+    f = tmp_path / "n.md"; f.write_bytes(b"one\n")
+    store.put("d-1", describe(str(f), b"one\n"), b"one\n", "write_file", {"path": str(f), "content": "two\n"})
+    store.record_post("d-1", state_sha256(describe(str(f), b"two\n")), b"two\n")
+    kept = sorted((tmp_path / "snap").iterdir())
+    assert len(kept) == 3                                       # the sidecar (it holds the call's arguments) and both states
+    assert all(p.stat().st_mode & 0o077 == 0 for p in kept), [(p.name, oct(p.stat().st_mode)) for p in kept]
+
