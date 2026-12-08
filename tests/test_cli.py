@@ -122,6 +122,19 @@ def test_init_for_a_windows_client_and_audit_log_verification(tmp_path, monkeypa
     assert main(["audit", "--log", str(log), "--out", str(out)]) == 1
     out_text = capsys.readouterr().out
     assert "1 failed" in out_text and "REF_EVIDENCE_HASH_MISMATCH" in out_text
+    # An audit that has already failed still says where the releases were signed
+    # (found by running it on a real log, 2026-12-08: the console report was skipped).
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from gargoyle.issuer_service import ENV_ISSUER_KEY_HEX, ENV_ISSUER_KEY_ID
+    from gargoyle.witness import WitnessLog
+    issuer_env = _read_env(out / "issuer.env")
+    w = WitnessLog(str(tmp_path / "witness.jsonl"), Ed25519PrivateKey.from_private_bytes(bytes.fromhex(issuer_env[ENV_ISSUER_KEY_HEX])),
+                   issuer_env[ENV_ISSUER_KEY_ID])
+    w.record("granted", approval_request_id="arid-1", approver="dana", console_origin="https://gargoyle.lan", console_origin_class="issuer")
+    assert main(["audit", "--log", str(log), "--out", str(out), "--witness", str(tmp_path / "witness.jsonl")]) == 1
+    out_text = capsys.readouterr().out
+    assert "WITNESS_VERIFIED" in out_text and "GRANT_FROM_SERVED_CONSOLE" in out_text
+    assert "console: 1 release(s) signed from the issuer's own page" in out_text
 
 
 def test_approvers_list_and_revoke_on_the_issuer_host(tmp_path, capsys):

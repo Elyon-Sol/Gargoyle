@@ -27,6 +27,43 @@ def _parse(ts: Any) -> Optional[datetime]:
         return None
 
 
+def console_findings(witness: Iterable[Any], *, known_hashes: Optional[Iterable[str]] = None) -> List[Dict[str, Any]]:
+    """Where each release's signing page came from, read from the witness
+    alone (docs/design-console-trust.md 4.5). One finding at most per
+    `granted` entry:
+
+    - GRANT_CONSOLE_UNRECORDED: an entry of gargoyle-witness/5 or later with
+      no `console_origin` (a client that is not a browser, or an issuer
+      that did not record it). Earlier versions are not asked;
+    - GRANT_FROM_SERVED_CONSOLE: the origin was the issuer's own address.
+      The page that asked the approver's key to sign was served by the
+      party the record is checked against. It needs no list, and a hash
+      the page reported does not lift it;
+    - GRANT_CONSOLE_UNLISTED: `known_hashes` was supplied and the entry's
+      `console_sha256` is not in it, or is absent.
+
+    An entry with none of these shows a listed or other origin and, when a
+    list was supplied, a known hash. That is not proof of what the
+    approver saw; it says where the page came from."""
+    known = {h.lower() for h in known_hashes} if known_hashes is not None else None
+    out: List[Dict[str, Any]] = []
+    for w in witness:
+        if not isinstance(w, dict) or w.get("event") != "granted":
+            continue
+        version = str(w.get("witness_version") or "").rpartition("/")[2]
+        if not version.isdigit() or int(version) < 5:
+            continue
+        about = {"seq": w.get("seq"), "approval_request_id": w.get("approval_request_id"), "approver": w.get("approver")}
+        if not isinstance(w.get("console_origin"), str):
+            out.append({"finding": "GRANT_CONSOLE_UNRECORDED", **about})
+        elif w.get("console_origin_class") == "issuer":
+            out.append({"finding": "GRANT_FROM_SERVED_CONSOLE", **about, "console_origin": w["console_origin"]})
+        elif known is not None and w.get("console_sha256") not in known:
+            out.append({"finding": "GRANT_CONSOLE_UNLISTED", **about, "console_origin": w["console_origin"],
+                        "console_sha256": w.get("console_sha256")})
+    return out
+
+
 def reconcile(evidence: Iterable[Any], witness: Iterable[Any], *, principal: Optional[str] = None,
               target_url: Optional[str] = None, window_seconds: float = 5.0) -> Dict[str, Any]:
     """Compare verified evidence entries with verified witness entries.
