@@ -95,7 +95,10 @@
 </main>
 <script type="module">
 import { argsSha256, sha256Hex, canonicalJson, authorizeUrl, buildGrant, earlier, emiliaContext, emiliaSignoff, exchangeCode, generateApproverKey, importApproverKey, isoUtc, lineDiff, loadStoredKey,
-         newGrantId, pkceChallenge, publicKeyHex, randomVerifier, signGrant, storeKey } from "./approve.js";
+         newGrantId, pkceChallenge, publicKeyHex, randomVerifier, signGrant, storeKey, consoleSetup, issuerRequest } from "./approve.js";
+
+// Where the issuer is: its own origin when it served this page, or the address a local console was started with.
+const setup = await consoleSetup();
 
 // One signed object, three renderings. Whatever the view, the approver
 // signs args_sha256 and state_sha256 (approve.js); the technical view shows
@@ -135,7 +138,7 @@ const redirectUri = location.origin + location.pathname;
 async function entraSetup() {
   let cfg = null;
   try {
-    const conf = await (await fetch("approve-config")).json();
+    const conf = await (await fetch(setup.base + "approve-config")).json();
     // One shape for both: an OpenID Connect provider carries its own endpoints; Entra is addressed by tenant.
     cfg = conf.oidc ? { clientId: conf.oidc.client_id, scope: conf.oidc.scope, authorizationEndpoint: conf.oidc.authorization_endpoint,
                         tokenEndpoint: conf.oidc.token_endpoint, maxAge: conf.oidc.max_age, label: conf.oidc.label }
@@ -227,7 +230,7 @@ $("file").addEventListener("change", async (e) => {
 });
 
 async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { "Authorization": "Bearer " + state.token, "content-type": "application/json", ...(opts.headers || {}) } });
+  const r = await fetch(...issuerRequest(setup, path, opts, state.token));
   if (!r.ok) {
     const e = new Error(path + " -> " + r.status); e.status = r.status;
     try { e.reason = (await r.json()).detail.reason; } catch (err) { e.reason = null; }

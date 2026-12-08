@@ -530,12 +530,43 @@ see, and the resulting grant verifies everywhere, because it is the
 approver's signature over the hash of a real decision. Separation of
 duties still holds (the issuer key cannot sign a grant), and the witness
 records the grant under the approver's id, so the forgery needs the
-operator and is charged to the approver; no verifier detects it. The
-mitigations are those for any signing page: a console installed locally
-or served by a party the issuer's operator does not control, or a pin of
-the console's hash in the record that the approver's browser checks
-before loading the script. Neither is built. Until one is, an approver
-trusts the issuer's operator with their signature.
+operator and is charged to the approver; no verifier detects it.
+
+The mitigation built is a console the approver runs: `gargoyle console
+--issuer URL` serves the same two files from the installed package on
+`127.0.0.1` (port 8445 unless set), so the page that asks the key to
+sign comes from the release on the approver's machine. The service
+answers across origins only for the console origins its operator lists
+(`GARGOYLE_CONSOLE_ORIGINS`, exact origins; none by default) and can
+stop serving its own console (`GARGOYLE_SERVED_CONSOLE=off`). A key
+enrolled in the service's page is not visible to a console at another
+origin; the approver enrols once from the local one. The local console
+reports its hash with each grant (`X-Gargoyle-Console`): the SHA-256 of
+the canonical JSON of `{"console_version": 1, "files": {"approve.html":
+<sha256>, "approve.js": <sha256>}}`, which `gargoyle console
+--print-hash` prints for the installed package. The service records
+where each posted grant came from, and the audit names a grant signed
+from the service's own page (section 15.1).
+
+What remains:
+
+1. An approver who signs in the page the service serves still trusts
+   the operator with their signature. The record now says which
+   releases those were (`GRANT_FROM_SERVED_CONSOLE`); it does not
+   prevent them.
+2. The approver's machine and the release they installed are trusted.
+3. The witness is written by the party that was the threat. A hostile
+   operator of the service can write any entry; what answers that is
+   custody of the witness's tail hash by a second party, not this.
+4. A client that is not a browser sends any origin it likes. The
+   approver command line and a key file are outside the finding; their
+   grants are recorded with no origin (`GRANT_CONSOLE_UNRECORDED`).
+5. A reported hash is the console's statement about itself. It names an
+   honest local console and catches drift. The list it is checked
+   against must reach the auditor from the release, not from the
+   operator.
+6. None of this shows what the approver understood. It shows where the
+   signing page came from.
 
 The reference service caps the holds one principal may have waiting at
 once (`GARGOYLE_MAX_OPEN_HOLDS`, default 20, counting held receipts and

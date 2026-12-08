@@ -202,9 +202,22 @@ SPEC.md section 8.3 states it: the approver's key never leaves the
 browser, but the page that asks it to sign comes from the issuing service.
 An operator who alters that page can have an approver's key sign a release
 the approver did not see, and the grant verifies. Rows 3 and 6, and eIDAS
-Article 26(c), are limited by this until a mitigation is built. Until
-then, the operator of the issuer and the approvers are to be different
-people, and the deployment's control description should say so.
+Article 26(c), are limited by this wherever approvers sign in the page
+the issuer serves. There, the operator of the issuer and the approvers
+are to be different people, and the deployment's control description
+should say so.
+
+A mitigation is built (in the repository, after release `1.0.0rc3`; not
+yet in a release): `gargoyle console` serves the console from the
+package the approver installed, on a loopback address; the issuer
+records the origin each grant was posted from and the hash the console
+reported; and the audit names every release signed from the issuer's
+own page (`GRANT_FROM_SERVED_CONSOLE`), from the witness alone. An
+issuer can stop serving its own console. What this is and is not, in
+SPEC.md section 8.3: the record says where the signing page came from.
+It does not show what the approver saw or understood, it trusts the
+approver's machine and the release they installed, and the witness is
+still written by the issuer's operator. Rows 3 and 6 keep their status.
 
 ### 6.2 The grant does not carry the time and meaning of the signature
 

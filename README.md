@@ -72,7 +72,7 @@ against a fake Graph server); the OAuth broker for hosted connectors
 (deployed, metadata and redirect checks verified, no human sign-in through a
 connector yet).
 
-**Assurance.** 727 Python tests (on Linux, 716 pass and 11 are skipped;
+**Assurance.** 739 Python tests (on Linux, 728 pass and 11 are skipped;
 run of 2026-12-08) on Linux and Windows across Python 3.12, 3.13 and 3.14, at dependency floors and at a lock file; a TypeScript suite
 that recomputes the conformance vectors byte for byte; two outside,
 model-driven security reviews on 2026-10-20 (ten findings, all fixed); the
