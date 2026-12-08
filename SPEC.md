@@ -1272,6 +1272,15 @@ is listed in section 12 when it closes.
 A verifier accepts all five versions in one file, each entry under the
 version it names, as for the evidence log.
 
+Vectors: `tests/fixtures/witness_vectors.json` holds one chain, three
+entries of version 4 followed by twelve of version 5 that carry every
+member version 5 adds, under a key derived as in section 11 (the
+SHA-256 of the seed label). The reference implementation recomputes
+each entry twice in CI, from this section's text alone and through its
+own log under a fixed clock, and both must equal the file. The file
+also states the console findings and the decision counts that chain
+yields.
+
 **Members the lists above leave out** (text added 2026-11-25; the
 members are not new). The reference issuing service has written the
 members below since before the freeze, each from the date given, in

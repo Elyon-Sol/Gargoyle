@@ -1,0 +1,322 @@
+{
+ "issuer_seed_label": "gargoyle witness vector issuer",
+ "issuer_key_id": "issuer-vector-1",
+ "issuer_public_key_hex": "b121c8d04f5d5909f3749f65d26da1b56eabb377717dd64a5e029bd339f99358",
+ "known_console_hashes": [
+  "4444444444444444444444444444444444444444444444444444444444444444"
+ ],
+ "entries": [
+  {
+   "witness_version": "gargoyle-witness/4",
+   "seq": 1,
+   "prev_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "at": "2026-12-08T12:00:01+00:00",
+   "event": "started",
+   "resumed": false,
+   "providers": [
+    "https://id.example"
+   ],
+   "software_version": "vector",
+   "entry_sha256": "a6b49ba87b0648beeaa54822efdff981a83949702bc318b934c205762da60f3d",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "81af42af5e3cf1ca60215719d41ed8d64dd3d478b6dc229d5cc4963e1518643af69be45a83480b26b7ec803160fe2de9c3b98bf02b8d3d84c7bcd8a32ab03805"
+  },
+  {
+   "witness_version": "gargoyle-witness/4",
+   "seq": 2,
+   "prev_sha256": "a6b49ba87b0648beeaa54822efdff981a83949702bc318b934c205762da60f3d",
+   "at": "2026-12-08T12:00:02+00:00",
+   "event": "issued",
+   "principal": "sam@example.com",
+   "tool": "write_file",
+   "held": true,
+   "policy": {
+    "policy_id": "gargoyle.rules/1",
+    "policy_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   },
+   "target_url": "mcp://fs",
+   "covered": false,
+   "state_bound": true,
+   "decision_id": "d-0001",
+   "decision_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "approval_request_id": "a-0001",
+   "args_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "entry_sha256": "802be3a1d98080b78b3d0ebefb755caad3dd828483ee1bcbee8871283b67ec35",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "9927efb1df3ff805f6f583b52ac43657539a1b6af5ed83f86966328af80d8e95dd91ae17debf693ce04768d9b9c0448b8d6ba3ddeaa3eb6dae762b68b40a2e00"
+  },
+  {
+   "witness_version": "gargoyle-witness/4",
+   "seq": 3,
+   "prev_sha256": "802be3a1d98080b78b3d0ebefb755caad3dd828483ee1bcbee8871283b67ec35",
+   "at": "2026-12-08T12:00:03+00:00",
+   "event": "granted",
+   "approval_request_id": "a-0001",
+   "approver": "dana@example.com",
+   "meaning": "approval",
+   "collected": 1,
+   "required": 1,
+   "hold_kind": "receipt",
+   "entry_sha256": "260104c1b03f41eca0bbd8bdf111de8f66ccd577ffdc44a6dc8b576a34552982",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "2232cbb48c4a4f0628cbea23ec4743e463e343f5be18d1284c914ccd7078ac699620ab160f13f34abf00221553b1e09f087307f3206b36d460cabdcc6baf6c08"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 4,
+   "prev_sha256": "260104c1b03f41eca0bbd8bdf111de8f66ccd577ffdc44a6dc8b576a34552982",
+   "at": "2026-12-08T12:00:04+00:00",
+   "event": "started",
+   "resumed": true,
+   "providers": [
+    "https://id.example"
+   ],
+   "software_version": "vector",
+   "policy_default": "allow",
+   "policy_rules": {
+    "allow": 1,
+    "deny": 1,
+    "hold": 1
+   },
+   "entry_sha256": "06dfc188bc291b834c2e6de9318dd9b906987bb6db317b790aa58ebf9b1a3366",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "5f3d81ce585b8df1554ffe895da24edbc10bad7d4ab74a958a89d16d29a77765acc7c4714f2feb99999d421c6812e55ae4632b0b76362932a122adacd6df8d0f"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 5,
+   "prev_sha256": "06dfc188bc291b834c2e6de9318dd9b906987bb6db317b790aa58ebf9b1a3366",
+   "at": "2026-12-08T12:00:05+00:00",
+   "event": "enrolled",
+   "approver": "dana@example.com",
+   "approver_id": {
+    "iss": "https://id.example",
+    "sub": "s-dana"
+   },
+   "replaced": false,
+   "oid": null,
+   "approver_public_key_hex": "2222222222222222222222222222222222222222222222222222222222222222",
+   "entry_sha256": "be5a373cd11f97c0dc231848464dec5af36a1048b3e10b71d3641ef422dcd8f1",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "77003a4cff338889e6a735e3b228fae24b5da8ebda8121627b914689215bf4325588ab5ebd63a81a295d5e224c016b7dcd5e4de16d734ffcb267332a9a703802"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 6,
+   "prev_sha256": "be5a373cd11f97c0dc231848464dec5af36a1048b3e10b71d3641ef422dcd8f1",
+   "at": "2026-12-08T12:00:06+00:00",
+   "event": "enroll_refused",
+   "approver": "dana@example.com",
+   "reason": "REF_ISSUER_KEY_ENROLLED",
+   "approver_id": {
+    "iss": "https://id.example",
+    "sub": "s-dana"
+   },
+   "oid": null,
+   "approver_public_key_hex": "3333333333333333333333333333333333333333333333333333333333333333",
+   "entry_sha256": "83e7bcb5707e4ab59eb017f7bb0aeccba9df00abbffc0401a80119d586f7e5fc",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "b8819f43461a3fe971c178f5063ddd6ba0612e566e2ca4010c9e4d040b0d2c92bcc5bce142e266bcf311038330d1febd43f5dfd9bfdd99424e4e004bb446c309"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 7,
+   "prev_sha256": "83e7bcb5707e4ab59eb017f7bb0aeccba9df00abbffc0401a80119d586f7e5fc",
+   "at": "2026-12-08T12:00:07+00:00",
+   "event": "issued",
+   "principal": "sam@example.com",
+   "tool": "write_file",
+   "held": true,
+   "rule": 1,
+   "policy": {
+    "policy_id": "gargoyle.rules/1",
+    "policy_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   },
+   "target_url": "mcp://fs",
+   "covered": false,
+   "state_bound": true,
+   "decision_id": "d-0002",
+   "decision_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "approval_request_id": "a-0002",
+   "args_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+   "entry_sha256": "e8393d257fccd1c5fe84d5f0fd8679ad727d7fe25954b9f0bfab6d7f784f435c",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "176411e3467e43e408a06e757ec6bfd1a284bef06f451ba86ec1585dad2dbbc5f1504e562c68834675e41f516384029bb166254fd53b83896ecacca77f184c0a"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 8,
+   "prev_sha256": "e8393d257fccd1c5fe84d5f0fd8679ad727d7fe25954b9f0bfab6d7f784f435c",
+   "at": "2026-12-08T12:00:08+00:00",
+   "event": "issued",
+   "principal": "sam@example.com",
+   "tool": "read_file",
+   "held": false,
+   "by_default": true,
+   "policy": {
+    "policy_id": "gargoyle.rules/1",
+    "policy_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   },
+   "target_url": "mcp://fs",
+   "covered": false,
+   "state_bound": false,
+   "decision_id": "d-0003",
+   "decision_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "approval_request_id": null,
+   "args_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "entry_sha256": "23bb93f366c1e17f70d124f10c3213733a9c683987255bef679963507b2a1944",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "f907f14b268e891c736905a4896d98ecc4341ef4e7e99057d57fe170eaece111fff9553b00258a0ce25dea3a1bb5c804abd68bece1a7de389195140988f5b503"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 9,
+   "prev_sha256": "23bb93f366c1e17f70d124f10c3213733a9c683987255bef679963507b2a1944",
+   "at": "2026-12-08T12:00:09+00:00",
+   "event": "refused",
+   "principal": "sam@example.com",
+   "tool": "delete_file",
+   "reason": "NO_DELETES",
+   "target_url": "mcp://fs",
+   "policy": {
+    "policy_id": "gargoyle.rules/1",
+    "policy_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   },
+   "rule": 0,
+   "entry_sha256": "844c6f8cdec2b84db8cdc5564b3f92430680fb297719a3b8635cc3ee4fce58f8",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "558d21aa3c94241d70a494967d2b73f740a8038aeabebf2b1633b37a940000316f650e0392f0543497a8e77d5d6f8e6e43e69513d9ef6b017640a8adb08e090a"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 10,
+   "prev_sha256": "844c6f8cdec2b84db8cdc5564b3f92430680fb297719a3b8635cc3ee4fce58f8",
+   "at": "2026-12-08T12:00:10+00:00",
+   "event": "grant_refused",
+   "approval_request_id": "a-0002",
+   "reason": "REF_APPROVAL_SIGNATURE_INVALID",
+   "approver": "dana@example.com",
+   "posted_by": "dana@example.com",
+   "console_origin": "http://127.0.0.1:8445",
+   "console_origin_class": "listed",
+   "console_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+   "entry_sha256": "75086a622d49be4e973c7a488d3d6139e4b8d386584864595b9b0312f2f23835",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "39444c09681f6968bed3a817c0c2ddae82580e9e735d8565cc2b366520f887534f0f3a7265fe3014c45feeb727086993b3666e9d41352004b85f27e8899cda0d"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 11,
+   "prev_sha256": "75086a622d49be4e973c7a488d3d6139e4b8d386584864595b9b0312f2f23835",
+   "at": "2026-12-08T12:00:11+00:00",
+   "event": "granted",
+   "approval_request_id": "a-0002",
+   "approver": "dana@example.com",
+   "meaning": "approval",
+   "collected": 1,
+   "required": 1,
+   "hold_kind": "receipt",
+   "console_origin": "http://127.0.0.1:8445",
+   "console_origin_class": "listed",
+   "console_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+   "entry_sha256": "267c5fc011a387991b9620b61846bd0f27a4d018426492816c34daf60ad19ed9",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "55d78e4f8839f2fa4b69c94eca4b0327e0fcb76a8904787b92e729c1e34f5e2f9d5e6bee23009d9afbb681fbfce37d295c0046359ee81dbe302fe54c3a1cb70e"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 12,
+   "prev_sha256": "267c5fc011a387991b9620b61846bd0f27a4d018426492816c34daf60ad19ed9",
+   "at": "2026-12-08T12:00:12+00:00",
+   "event": "granted",
+   "approval_request_id": "a-0003",
+   "approver": "dana@example.com",
+   "meaning": "approval",
+   "collected": 1,
+   "required": 1,
+   "hold_kind": "receipt",
+   "console_origin": "https://gate.example",
+   "console_origin_class": "issuer",
+   "entry_sha256": "1a0ec86270ba953a2911fd06e6684d3c67872ba839029064bab079012305aaee",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "f6ec24c5da147647a75d68b0c1baa73509d85df5de945093f5bd3c4534c0fbd0d855a5d195cb004ee05bafa205994d6772eeb53c603824a3f14cf0e064c28d0e"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 13,
+   "prev_sha256": "1a0ec86270ba953a2911fd06e6684d3c67872ba839029064bab079012305aaee",
+   "at": "2026-12-08T12:00:13+00:00",
+   "event": "granted",
+   "approval_request_id": "a-0004",
+   "approver": "approver-file",
+   "meaning": "approval",
+   "collected": 1,
+   "required": 1,
+   "hold_kind": "receipt",
+   "entry_sha256": "47abc1b87a04b83229ef21484ebe35d4cdb3931e55d41fde9cc6afe2bec93b28",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "d3ff0f225340711eb87ca4cf1e977dd6167750dc0c4850a046f1f884b098c7c7844e3c65333815e21bba7bfb3d24f20eee01b9f8db2348e9e05f261aa90b9704"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 14,
+   "prev_sha256": "47abc1b87a04b83229ef21484ebe35d4cdb3931e55d41fde9cc6afe2bec93b28",
+   "at": "2026-12-08T12:00:14+00:00",
+   "event": "granted",
+   "approval_request_id": "a-0005",
+   "approver": "dana@example.com",
+   "meaning": "approval",
+   "collected": 1,
+   "required": 1,
+   "hold_kind": "receipt",
+   "console_origin": "https://elsewhere.example",
+   "console_origin_class": "other",
+   "console_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+   "entry_sha256": "de75c0aebdacaeb2389462b15ec19ff01e57b83ddae0a4c11b2b75bfcf7474cf",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "ab8fb72642610f02c1c3ace278d0a5c88b7eaea16482cd46877fb63f088cfc3e2672089d1228211ae90c4c9b65c8c0bf151c97a6f0a082d42fe2f65540f58803"
+  },
+  {
+   "witness_version": "gargoyle-witness/5",
+   "seq": 15,
+   "prev_sha256": "de75c0aebdacaeb2389462b15ec19ff01e57b83ddae0a4c11b2b75bfcf7474cf",
+   "at": "2026-12-08T12:00:15+00:00",
+   "event": "revoked",
+   "approver": "dana@example.com",
+   "by": "dana@example.com",
+   "approver_public_key_hex": "2222222222222222222222222222222222222222222222222222222222222222",
+   "entry_sha256": "1207503a78cad12a4bd82075986f530afe9971f40fc64a60ec42e7216df8e986",
+   "issuer_key_id": "issuer-vector-1",
+   "issuer_signature": "d399a64724c071e8146f30958de6c46a5b8a6c9d9a4f6c49c944a4f5885986c1a38194b5ea82f98ce084777267463bebbdfc492734e17fbd9f9fc26c38936500"
+  }
+ ],
+ "tail_sha256": "1207503a78cad12a4bd82075986f530afe9971f40fc64a60ec42e7216df8e986",
+ "console_findings": [
+  {
+   "finding": "GRANT_FROM_SERVED_CONSOLE",
+   "seq": 12,
+   "approval_request_id": "a-0003",
+   "approver": "dana@example.com",
+   "console_origin": "https://gate.example"
+  },
+  {
+   "finding": "GRANT_CONSOLE_UNRECORDED",
+   "seq": 13,
+   "approval_request_id": "a-0004",
+   "approver": "approver-file"
+  },
+  {
+   "finding": "GRANT_CONSOLE_UNLISTED",
+   "seq": 14,
+   "approval_request_id": "a-0005",
+   "approver": "dana@example.com",
+   "console_origin": "https://elsewhere.example",
+   "console_sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+  }
+ ],
+ "decided": {
+  "by_rule": 1,
+  "by_default": 1,
+  "not_stated": 1
+ }
+}
