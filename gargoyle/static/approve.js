@@ -194,3 +194,30 @@ export async function emiliaSignoff(context, key) {
 
 /** The earlier of two instants, returned as the exact string that names it. */
 export function earlier(a, b) { return new Date(a) <= new Date(b) ? a : b; }
+
+// ---- Where the issuer is (docs/design-console-trust.md 4.1) ----
+// A console run from the installed package (`gargoyle console`) is served on a loopback address beside a small
+// file, console-config.json, that names the issuer and this console's hash. A console the issuer serves has no
+// such file: it asks the issuer by relative path and reports no hash. The hash is this console's statement about
+// itself; the issuer records it beside the origin the browser names, which page script cannot set.
+
+/** {base, hash}: base is "" (same origin) or the issuer's origin with a trailing slash; hash is 64 hex digits or null. */
+export async function consoleSetup(fetchImpl = globalThis.fetch) {
+  const served = { base: "", hash: null };
+  try {
+    const r = await fetchImpl("console-config.json", { cache: "no-store" });
+    if (!r.ok) return served;
+    const conf = await r.json();
+    const u = new URL(conf.issuer);
+    if (!["https:", "http:"].includes(u.protocol) || !/^[0-9a-f]{64}$/.test(conf.console_sha256)) return served;
+    return { base: u.origin + "/", hash: conf.console_sha256 };
+  } catch (err) { return served; }
+}
+
+/** [url, init] for a call to the issuer. The console hash rides only on a posted grant, the act it is recorded with. */
+export function issuerRequest(setup, path, opts = {}, token = null) {
+  const grant = path === "grants" && String(opts.method || "GET").toUpperCase() === "POST";
+  const headers = { ...(token ? { "Authorization": "Bearer " + token } : {}), "content-type": "application/json",
+                    ...(grant && setup.hash ? { "X-Gargoyle-Console": "sha256:" + setup.hash } : {}), ...(opts.headers || {}) };
+  return [setup.base + path, { ...opts, headers }];
+}

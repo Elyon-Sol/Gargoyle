@@ -646,6 +646,43 @@ def _audit_summary(report, raw) -> None:
     print("  clients: " + ", ".join("%s %d" % (w, n) for w, n in clients.most_common()))
 
 
+def cmd_console(args) -> int:
+    """Serve the approval console from the installed package on a loopback
+    address. The page that asks the approver's key to sign then comes from
+    the release on the approver's own machine, not from the issuer."""
+    from gargoyle import console
+    if args.print_hash:
+        print("sha256:" + console.console_sha256())
+        return 0
+    if not args.issuer:
+        print("say where the issuer is: gargoyle console --issuer https://host:port", file=sys.stderr)
+        return 2
+    port = args.port if args.port is not None else console.DEFAULT_PORT
+    try:
+        server = console.make_server(args.issuer, port=port)
+    except ValueError as exc:
+        print("gargoyle console: %s" % exc, file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print("gargoyle console: cannot listen on 127.0.0.1:%d (%s)" % (port, exc), file=sys.stderr)
+        return 2
+    origin = "http://127.0.0.1:%d" % server.server_address[1]
+    print("console: %s/  (open this address; keep this window running)" % origin)
+    print("issuer:  %s" % console.issuer_base(args.issuer))
+    print("hash:    sha256:%s" % console.console_sha256())
+    print("The issuer's operator lists %s in GARGOYLE_CONSOLE_ORIGINS, and the identity provider's client "
+          "registration lists %s/ as a redirect address. A key enrolled in the issuer's own page is not "
+          "visible here: enrol once from this address." % (origin, origin))
+    sys.stdout.flush()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def read_console_hashes(path: str) -> set:
     """An assessor's list of known-good console hashes: one per line, 64 hex
     digits with or without a leading "sha256:"; blank lines and # comments
@@ -1190,6 +1227,12 @@ def main(argv=None) -> int:
     p.add_argument("upn", nargs="?", help="the approver to revoke")
     p.add_argument("--out", default="gargoyle-deploy")
     p.set_defaults(fn=cmd_approvers)
+    p = sub.add_parser("console", help="serve the approval console from this installed package on 127.0.0.1, so the page that signs is not the issuer's")
+    p.add_argument("--issuer", metavar="URL", help="the issuing service's address, https://host[:port]")
+    p.add_argument("--port", type=int, default=None, help="loopback port (default 8445); the identity provider's redirect address names it")
+    p.add_argument("--print-hash", action="store_true", help="print this console's hash (sha256:<hex>) and exit")
+    p.set_defaults(fn=cmd_console)
+
     p = sub.add_parser("witness", help="print the issuer's witness log as a table; --follow watches it grow")
     p.add_argument("path", nargs="?", default="gargoyle-deploy/witness.jsonl", help="the issuer's witness.jsonl")
     p.add_argument("--follow", "-f", action="store_true", help="keep printing new entries as the issuer writes them")
