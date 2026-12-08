@@ -793,3 +793,20 @@ outside.
   a grant that carried them would be a new format name and a major release
   (SPEC.md section 12). docs/compliance-mapping.md section 6.2 states the gap as
   it stands.
+- Course (2026-12-08): the project audited a week of its own records the way an
+  assessor would. The signatures and chains held; what was thin was the
+  reviewer's path through the record. Decided from that:
+  - Gargoyle is built as the record a reviewer reads, not as the widest gate.
+    Calls with named arguments (file tools, API adapters) can be held before
+    they run. A shell command is recorded and reviewed; a rule that matches
+    command text detects and is not relied on to prevent.
+  - Witness version 5 is designed once, with the console. Beside the console
+    members it is proposed to carry the rule that decided a call, a marker
+    when the policy's default decided it, the policy's posture at start, the
+    key on enrollment entries and an optional label for calls that are not
+    held (docs/design-console-trust.md, section 9). A proposal; nothing is
+    built.
+  - New surface is built only when it closes a limit stated in
+    docs/compliance-mapping.md section 6 or raises a row of its matrix.
+  - Not planned: splitting shell commands into parts for the rules; argument
+    values in any record; workflow or records storage.
