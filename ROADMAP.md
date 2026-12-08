@@ -1,4 +1,8 @@
-# Gargoyle roadmap (opened 2026-10-16, last entry 2026-11-06)
+# Gargoyle roadmap (opened 2026-10-16, last entry 2026-12-08)
+
+Earlier entries are kept as written. Where they speak of a pilot or a first
+client, read the 2026-11-25 entry at the end: the audience is organizations
+that are already audited, and no outside deployment is claimed.
 
 Where this comes from: a comparison of Gargoyle against the products and
 drafts that overlap it most (ActionProxy, Vestige, the MCP "work contract"
@@ -750,3 +754,59 @@ outside.
   receipt, grant, execution receipt, plan and evidence log are unchanged. Run against
   Keycloak 26.4.7 (docs/interop-keycloak.md). Not done: the approval page in a browser
   against Keycloak; an Entra tenant's auth_time; any provider but Keycloak and Entra.
+- Direction (2026-11-25). Gargoyle is an attestation layer for authorization
+  controls over agent actions: evidence of who released what, against which
+  state, under which policy, that anyone can verify offline. It is not a policy
+  engine, an identity provider, a gateway or a compliance platform. The audience
+  is organizations that are already audited. Done on that date, documents only,
+  no code and no format change: docs/compliance-mapping.md (seventeen
+  requirements against SPEC.md, with the limits; a mapping, not a statement of
+  compliance), SPEC.md section 15.1 listing the witness members and verification
+  codes already in use, and a sentence in README.md on what the comparison and
+  interop records are evidence of.
+- Order of work from 2026-11-25. Each item answers a limit in
+  docs/compliance-mapping.md section 6 or a row of its matrix.
+  1. The approval-page limit (SPEC.md section 8.3): a console the approver
+     installs and runs locally, and the console's origin and hash recorded in the
+     witness. Design in docs/design-console-trust.md.
+  2. Two-person release run live: a release that reaches its threshold with two
+     distinct people under a routed role, recorded in the witness.
+  3. Trusted time and anchoring: a written tail-hash procedure for each audit; an
+     optional RFC 3161 timestamp over the witness head, verifiable offline; a note
+     on registering witness heads with a SCITT transparency service.
+  4. Retention, storage and clock profile, each tied to the clause it serves.
+  5. A deployment profile for regulated use: self-approval off, a sign-in age
+     limit, two signatures with roles for the top tier, a shared replay store,
+     and the operator kept apart from the approvers.
+  6. Control-monitoring output as stable JSON.
+  7. Standards tracking: the field map in SPEC.md kept current with the receipt
+     drafts at the IETF.
+  8. Independent review by a human who did not write the code. Last.
+- Console design note (2026-12-07): docs/design-console-trust.md. A proposal;
+  nothing in it is built. It states first what cannot be fixed: a hash the
+  console reports about itself is no proof against the operator who serves the
+  page. The design is a console served from the installed package on a loopback
+  address, with the console's origin, hash and origin class as new members of a
+  witness version 5, and three reconciliation findings. No frozen format changes.
+- Decided (2026-12-07): no new grant version in the 1.x formats. The time and
+  meaning of a release stay in the issuer's witness entry, signed by the issuer;
+  a grant that carried them would be a new format name and a major release
+  (SPEC.md section 12). docs/compliance-mapping.md section 6.2 states the gap as
+  it stands.
+- Course (2026-12-08): the project audited a week of its own records the way an
+  assessor would. The signatures and chains held; what was thin was the
+  reviewer's path through the record. Decided from that:
+  - Gargoyle is built as the record a reviewer reads, not as the widest gate.
+    Calls with named arguments (file tools, API adapters) can be held before
+    they run. A shell command is recorded and reviewed; a rule that matches
+    command text detects and is not relied on to prevent.
+  - Witness version 5 is designed once, with the console. Beside the console
+    members it is proposed to carry the rule that decided a call, a marker
+    when the policy's default decided it, the policy's posture at start, the
+    key on enrollment entries and an optional label for calls that are not
+    held (docs/design-console-trust.md, section 9). A proposal; nothing is
+    built.
+  - New surface is built only when it closes a limit stated in
+    docs/compliance-mapping.md section 6 or raises a row of its matrix.
+  - Not planned: splitting shell commands into parts for the rules; argument
+    values in any record; workflow or records storage.
