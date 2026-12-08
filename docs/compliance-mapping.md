@@ -214,6 +214,11 @@ release, the approver's printed name and the meaning of the act
 (section 15.1), signed by the issuer, not by the approver. A reviewer
 holding a grant alone does not see them.
 
+This is a decision, not pending work (2026-12-07). A release is a control
+with an audit trail. No grant version that carries these fields is planned
+in the 1.x formats; a grant that carried them would be a new format name
+and a major release (SPEC.md section 12). The gap stays as stated here.
+
 ### 6.3 Records are complete only up to the last recorded tail
 
 See row 10. The practice that closes it is the reviewer's: record the tail
