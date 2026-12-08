@@ -1115,7 +1115,7 @@ with the issuer key, so a client can neither forge nor edit it.
 
 ```
 entry = {
-  "witness_version": "gargoyle-witness/4",
+  "witness_version": "gargoyle-witness/5",
   "seq": n, "prev_sha256": ..., "at": ...,
   "event": "started" | "issued" | "refused" | "granted" | "grant_refused" | "declined" | "plan"
          | "plan_granted" | "enrolled" | "enroll_refused" | "revoked" | "sidedoors",
@@ -1171,7 +1171,43 @@ section 12, and changes nothing else:
   rule that was not applied to it;
 - `started`: `auth_max_age_seconds` when a limit is set.
 
-A verifier accepts all four versions in one file, each entry under the
+`gargoyle-witness/5` says how a call was decided and which key an
+enrolment entry is about, and changes nothing else. Each member is the
+issuing service's own statement, from what it computed; nothing a caller
+sends sets one.
+
+- `issued`, and `refused` when the policy refused the call: `rule`, the
+  zero-based index, in the rules file the entry's `policy` pins, of the
+  rule that decided; or `by_default`, `true`, when no rule matched and
+  the file's `default` decided. An entry carries one of the two or
+  neither, never both. It carries neither when the policy is not a rules
+  file (an engine does not say), and on a `refused` entry whose `reason`
+  is the service's own (`REF_ISSUER_DECLINED_RECENTLY`,
+  `REF_ISSUER_TOO_MANY_HOLDS`): there a rule held the call and did not
+  refuse it. `plan` entries carry neither: a plan step is judged against
+  every rule its pattern could reach, not one;
+- `started`: `policy_default`, the rules file's `default` (`"deny"` when
+  the file names none), and `policy_rules`, an object with the counts of
+  its `allow`, `hold` and `deny` rules, as the file stood when the
+  service started; absent when the policy is not a rules file or the
+  file could not be read. The file is read on every call, so an edit
+  after the start is not in this entry: the entries after it speak for
+  themselves through `policy`, `rule` and `by_default`;
+- `enrolled`, `enroll_refused`, `revoked`: `approver_public_key_hex`.
+  On `enrolled`, the key now trusted; on `enroll_refused`, the key that
+  was offered and refused; on `revoked`, the key that stopped being
+  trusted.
+
+`gargoyle audit --witness` prints, for the receipts in the evidence log
+it is given, how many were decided by a rule, how many by the default
+and how many do not say. A period in which the default decided every
+receipt was a period of recording, and the witness now shows it.
+
+Version 5 is not closed until the release that first ships it: the
+console members of docs/design-console-trust.md are to join it before
+then, and it is listed in section 12 when it closes.
+
+A verifier accepts all five versions in one file, each entry under the
 version it names, as for the evidence log.
 
 **Members the lists above leave out** (text added 2026-11-25; the

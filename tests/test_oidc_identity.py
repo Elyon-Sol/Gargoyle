@@ -219,7 +219,7 @@ def test_the_witness_names_who_asked_by_permanent_id(tmp_path):
     c, witness, _ = service(tmp_path)
     hold(c, live("s-sam", "sam@alpha.example"))
     started, issued = events(witness, "started")[0], events(witness, "issued")[0]
-    assert started["witness_version"] == WITNESS_VERSION == "gargoyle-witness/4"
+    assert started["witness_version"] == WITNESS_VERSION == "gargoyle-witness/5"
     assert started["providers"] == [ISS_A, ISS_B] and started["software_version"] == "test"
     assert issued["principal"] == "sam@alpha.example" and issued["principal_id"] == {"iss": ISS_A, "sub": "s-sam"}
     assert verify_witness(witness.entries, issuer_public_keys={"issuer-1": issuer_key.public_key()})["accepted"]
@@ -306,13 +306,13 @@ def test_a_key_roll_is_adopted_for_its_own_provider_only(tmp_path):
 def test_earlier_witness_versions_still_verify_beside_the_current_one(tmp_path, monkeypatch):
     import gargoyle.witness as wmod
     path = str(tmp_path / "w.jsonl")
-    for v in ("gargoyle-witness/1", "gargoyle-witness/2", "gargoyle-witness/3", "gargoyle-witness/4"):
+    for v in ("gargoyle-witness/1", "gargoyle-witness/2", "gargoyle-witness/3", "gargoyle-witness/4", "gargoyle-witness/5"):
         monkeypatch.setattr(wmod, "WITNESS_VERSION", v)
         WitnessLog(path, issuer_key, "issuer-1").record("issued", principal="p", tool="t")
     entries = wmod.read_witness(path)
-    assert [e["witness_version"] for e in entries] == ["gargoyle-witness/1"] * 2 + ["gargoyle-witness/2"] * 2 + ["gargoyle-witness/3"] * 2 + ["gargoyle-witness/4"] * 2
+    assert [e["witness_version"] for e in entries] == ["gargoyle-witness/1"] * 2 + ["gargoyle-witness/2"] * 2 + ["gargoyle-witness/3"] * 2 + ["gargoyle-witness/4"] * 2 + ["gargoyle-witness/5"] * 2
     assert verify_witness(entries, issuer_public_keys={"issuer-1": issuer_key.public_key()})["accepted"]
-    entries[-1] = {**entries[-1], "witness_version": "gargoyle-witness/5"}
+    entries[-1] = {**entries[-1], "witness_version": "gargoyle-witness/6"}
     assert not verify_witness(entries, issuer_public_keys={"issuer-1": issuer_key.public_key()})["accepted"]
 
 

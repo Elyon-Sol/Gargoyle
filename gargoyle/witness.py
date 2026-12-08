@@ -13,7 +13,7 @@ held call honored without a grant the issuer saw is a bypass, a receipt
 issued with no evidence at all is a gap.
 
     entry = {
-      "witness_version": "gargoyle-witness/4",
+      "witness_version": "gargoyle-witness/5",
       "seq": n, "prev_sha256": ..., "at": ...,
       "event": "issued" | "refused" | "granted" | "declined" | "plan" | "plan_granted",
       <fields per event>,
@@ -37,9 +37,13 @@ from gargoyle.envelope import canonical_json
 # `providers` and `software_version` on started. 4 is the evidence for the sign-in age rule: `auth_time` and
 # `auth_age_seconds` also on grant_refused and declined, the age signed (negative when the provider's clock is ahead;
 # version 3 recorded such an age as 0); `auth_max_age_seconds` on the granted and grant_refused entries the rule was
-# applied to, and on started. Each version only adds members (SPEC section 12).
-WITNESS_VERSION = "gargoyle-witness/4"
-WITNESS_VERSIONS = ("gargoyle-witness/1", "gargoyle-witness/2", "gargoyle-witness/3", "gargoyle-witness/4")
+# applied to, and on started. 5 says how a call was decided and which key an enrolment entry is about: `rule` (the
+# index of the rule that decided) or `by_default` (no rule matched) on issued and on refused when the policy refused;
+# `policy_default` and `policy_rules` on started; `approver_public_key_hex` on enrolled, enroll_refused and revoked.
+# Each version only adds members (SPEC section 12).
+WITNESS_VERSION = "gargoyle-witness/5"
+WITNESS_VERSIONS = ("gargoyle-witness/1", "gargoyle-witness/2", "gargoyle-witness/3", "gargoyle-witness/4",
+                    "gargoyle-witness/5")
 GENESIS = "0" * 64
 _HASH_EXCLUDED = ("entry_sha256", "issuer_key_id", "issuer_signature")
 
@@ -144,6 +148,8 @@ def describe(entry: Any) -> Dict[str, str]:
     short = lambda k, n=12: (str(entry.get(k) or "")[:n])
     if ev == "issued":
         outcome = "covered by an approved plan" if entry.get("covered") else ("held for approval" if entry.get("held") else "allowed")
+        if entry.get("by_default") is True:
+            outcome += " by default (no rule matched)"
         if entry.get("state_bound"):
             outcome += " (state-bound)"
         elif "state_bound" in entry and entry.get("held"):
@@ -188,6 +194,27 @@ def describe(entry: Any) -> Dict[str, str]:
         outcome += " (%s%s)" % (("asked by %s: " % asked) if asked else "", summary)   # the answer names the question
     return {"at": str(entry.get("at", "")), "event": ev, "who": who, "tool": tool, "outcome": outcome, "ref": ref,
             "summary": summary, "requested_by": asked}
+
+
+def decided_counts(entries: Iterable[Any], decision_ids: Optional[Iterable[str]] = None) -> Dict[str, int]:
+    """How the receipts in a witness were decided: by a rule, by the policy's
+    default because no rule matched, or not stated (an entry older than
+    gargoyle-witness/5, or a policy that does not say). With `decision_ids`,
+    only those receipts: the ones one evidence log holds. A period in which
+    every receipt was decided by default is a period of recording."""
+    wanted = set(decision_ids) if decision_ids is not None else None
+    out = {"by_rule": 0, "by_default": 0, "not_stated": 0}
+    for e in entries:
+        if not isinstance(e, dict) or e.get("event") != "issued" or (wanted is not None and e.get("decision_id") not in wanted):
+            continue
+        rule = e.get("rule")
+        if isinstance(rule, int) and not isinstance(rule, bool):
+            out["by_rule"] += 1
+        elif e.get("by_default") is True:
+            out["by_default"] += 1
+        else:
+            out["not_stated"] += 1
+    return out
 
 
 def read_witness(path: str) -> List[Any]:

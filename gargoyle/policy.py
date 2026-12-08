@@ -33,7 +33,7 @@ gargoyle.opa.OpaPolicy (Open Policy Agent). Any object with the two methods
 is a policy.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, Mapping, Optional, Protocol, Tuple, runtime_checkable
 
 ELIGIBLE = "ELIGIBLE"
@@ -60,6 +60,11 @@ class Decision:
     approvers: Optional[Tuple[str, ...]] = None
     plannable: bool = True      # False: this call must be approved individually, never inside a plan (gargoyle.plans)
     approver_roles: Optional[Tuple[str, ...]] = None   # routing: only an approver whose token carries one of these may release
+    # How the policy came to this answer, for the issuer's witness (gargoyle-witness/5): the index of the rule that
+    # decided, or that no rule matched and the policy's default did. Neither is a term of the decision: they are
+    # left out of equality and never enter the receipt.
+    rule: Optional[int] = field(default=None, compare=False)
+    by_default: bool = field(default=False, compare=False)
 
     @property
     def approval(self) -> Optional[Dict[str, Any]]:
