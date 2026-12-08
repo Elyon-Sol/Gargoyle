@@ -24,6 +24,18 @@ decision portable, verifiable, bound to one call by one caller, and
 spendable once, and it keeps a record of what was asked, what was released,
 by whom, and what changed.
 
+**What it is for.** Gargoyle is an attestation layer for authorization
+controls over agent actions: evidence of who released what, against which
+state, under which policy, that anyone can verify offline. It is written for
+organizations that are already audited and need agent actions to pass under
+the approval controls they already run. It is not a policy engine, an
+identity provider, a gateway or a compliance platform; identity comes from
+any OpenID Connect provider, and any agent and any policy may ask it.
+[docs/compliance-mapping.md](docs/compliance-mapping.md) says which
+requirements a record is evidence for and where it falls short; it is a
+mapping, not a statement of compliance. Project site:
+[elyon-sol.io](https://elyon-sol.io).
+
 ## Status
 
 Release candidate `1.0.0rc3` on PyPI as `gargoyle-receipts`. Wire format
