@@ -1196,16 +1196,47 @@ sends sets one.
 - `enrolled`, `enroll_refused`, `revoked`: `approver_public_key_hex`.
   On `enrolled`, the key now trusted; on `enroll_refused`, the key that
   was offered and refused; on `revoked`, the key that stopped being
-  trusted.
+  trusted;
+- `granted`, `grant_refused`: where the page that posted the grant came
+  from, as the service saw it in the request's headers (never its body):
+  `console_origin`, the `Origin` header as received, absent when the
+  client sent none; `console_origin_class`, the service's reading of
+  that origin, present with it: `"issuer"` when it is the service's own
+  address (the request's scheme and host, or the address configured in
+  `GARGOYLE_ISSUER_ORIGIN`), `"listed"` when it is named in
+  `GARGOYLE_CONSOLE_ORIGINS`, `"other"` otherwise, and `"issuer"` when
+  it is both; `console_sha256`, 64 hex digits, when the request carried
+  `X-Gargoyle-Console: sha256:<hex>`, absent otherwise. The origin is
+  the browser's word and page script cannot set it; a client that is
+  not a browser can send any. The hash is the console's word about
+  itself. Neither shows what the approver saw.
+
+Read from the witness alone, each `granted` entry of version 5 or later
+yields at most one finding (`gargoyle audit --witness`):
+
+- `GRANT_CONSOLE_UNRECORDED`: no `console_origin`;
+- `GRANT_FROM_SERVED_CONSOLE`: `console_origin_class` is `"issuer"`. The
+  page that asked the approver's key to sign was served by the party the
+  record is checked against (section 8.3). A reported hash does not lift
+  it;
+- `GRANT_CONSOLE_UNLISTED`: the auditor supplied a list of known-good
+  console hashes (`--console-hashes FILE`) and the entry's
+  `console_sha256` is not on it, or is absent.
+
+`GRANT_CONSOLE_UNLISTED` fails the audit. The other two are printed on
+every audit and fail it when the auditor requires local consoles
+(`--require-local-console`): serving the console is a deployment's
+stated choice until its control description says otherwise. An entry
+with no finding is not proof of what the approver saw; it says where
+the signing page came from.
 
 `gargoyle audit --witness` prints, for the receipts in the evidence log
 it is given, how many were decided by a rule, how many by the default
 and how many do not say. A period in which the default decided every
 receipt was a period of recording, and the witness now shows it.
 
-Version 5 is not closed until the release that first ships it: the
-console members of docs/design-console-trust.md are to join it before
-then, and it is listed in section 12 when it closes.
+Version 5 is not closed until the release that first ships it, and it
+is listed in section 12 when it closes.
 
 A verifier accepts all five versions in one file, each entry under the
 version it names, as for the evidence log.

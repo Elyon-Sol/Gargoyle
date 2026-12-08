@@ -39,7 +39,9 @@ from gargoyle.envelope import canonical_json
 # version 3 recorded such an age as 0); `auth_max_age_seconds` on the granted and grant_refused entries the rule was
 # applied to, and on started. 5 says how a call was decided and which key an enrolment entry is about: `rule` (the
 # index of the rule that decided) or `by_default` (no rule matched) on issued and on refused when the policy refused;
-# `policy_default` and `policy_rules` on started; `approver_public_key_hex` on enrolled, enroll_refused and revoked.
+# `policy_default` and `policy_rules` on started; `approver_public_key_hex` on enrolled, enroll_refused and revoked;
+# and where a posted grant's page came from, `console_origin`, `console_origin_class` and `console_sha256`, on granted
+# and grant_refused.
 # Each version only adds members (SPEC section 12).
 WITNESS_VERSION = "gargoyle-witness/5"
 WITNESS_VERSIONS = ("gargoyle-witness/1", "gargoyle-witness/2", "gargoyle-witness/3", "gargoyle-witness/4",

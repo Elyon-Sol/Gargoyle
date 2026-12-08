@@ -646,6 +646,46 @@ def _audit_summary(report, raw) -> None:
     print("  clients: " + ", ".join("%s %d" % (w, n) for w, n in clients.most_common()))
 
 
+def read_console_hashes(path: str) -> set:
+    """An assessor's list of known-good console hashes: one per line, 64 hex
+    digits with or without a leading "sha256:"; blank lines and # comments
+    are skipped. A line that is neither is an error, not a silent skip: a
+    list that was misread would pass consoles it never named."""
+    import re as _re
+    known = set()
+    for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        text = line.split("#", 1)[0].strip()
+        if not text:
+            continue
+        m = _re.fullmatch(r"(?:sha256:)?([0-9a-fA-F]{64})", text)
+        if not m:
+            raise ValueError("%s line %d is not a SHA-256 hash" % (path, n))
+        known.add(m.group(1).lower())
+    return known
+
+
+def _console_report(witness_entries, known, require_local: bool) -> int:
+    """Print where the releases in a witness were signed from; return 1 when
+    that fails the audit. A release under a console hash the assessor's
+    list does not name always fails. A release signed from the issuer's own
+    page, or with no origin recorded, is printed every time and fails only
+    when the audit was asked to require local consoles: serving the console
+    is a deployment's stated choice until it says otherwise."""
+    from gargoyle.reconcile import console_findings
+    found = console_findings(witness_entries, known_hashes=known)
+    for f in found:
+        print("  FINDING %-25s %s" % (f["finding"], " ".join("%s=%s" % (k, str(v)[:44]) for k, v in f.items() if k != "finding" and v is not None)))
+    n = lambda kind: sum(1 for f in found if f["finding"] == kind)
+    served, unlisted, unrecorded = n("GRANT_FROM_SERVED_CONSOLE"), n("GRANT_CONSOLE_UNLISTED"), n("GRANT_CONSOLE_UNRECORDED")
+    if found or known is not None or require_local:
+        print("console: %d release(s) signed from the issuer's own page, %d with no origin recorded, %d under a console hash not on the list%s"
+              % (served, unrecorded, unlisted, "" if known is not None else " (no list given: --console-hashes FILE)"))
+    if served and not require_local:
+        print("  note: a page the issuer serves can ask an approver's key to sign what the approver did not see (SPEC 8.3). "
+              "These releases verify; this says where they were signed, not that anything was wrong.")
+    return 1 if unlisted or (require_local and (served or unrecorded)) else 0
+
+
 def _trust_hex(out: Path) -> "tuple[Dict[str, Any], Dict[str, Any]]":
     """public-keys.json plus, when present, every key each enrolled approver
     ever held (approvers.json, current first): grants signed under a key
@@ -1039,6 +1079,13 @@ def cmd_audit(args) -> int:
                          ", %d not stated (issued before gargoyle-witness/5, or by a policy that does not say)" % how["not_stated"]
                          if how["not_stated"] else ""))
             rc = rc or (0 if (w["accepted"] and r["accepted"]) else 1)
+            try:
+                known = read_console_hashes(args.console_hashes) if args.console_hashes else None
+            except (OSError, ValueError) as exc:
+                print("console hash list unusable: %s" % exc, file=sys.stderr)
+                return 2
+            console_rc = _console_report(read_witness(args.witness), known, args.require_local_console)   # always printed
+            rc = rc or console_rc
         if args.check_tree:
             # Every file the gate wrote must still be as the gate left it.
             from gargoyle.reconcile import check_tree
@@ -1214,6 +1261,8 @@ def main(argv=None) -> int:
     p.add_argument("--check-tree", metavar="DIR", help="verify every gated file under DIR is as the gate left it")
     p.add_argument("--summary", action="store_true", help="after the rows: calls by principal and tool with outcomes, releases, clients")
     p.add_argument("--out", default="gargoyle-deploy", help="folder with public-keys.json and approvers.json (default: gargoyle-deploy, else the log's own folder)")
+    p.add_argument("--console-hashes", metavar="FILE", help="with --witness: an assessor's list of known-good console hashes, one per line; a release under any other is a finding that fails the audit")
+    p.add_argument("--require-local-console", action="store_true", help="with --witness: a release signed from the issuer's own page, or with no origin recorded, fails the audit")
     p.add_argument("--issuer", metavar="URL", help="fetch the issuer's keys and every approver key it has seen (GET /keys, /approvers/audit) instead of relying on a copied approvers.json")
     p.set_defaults(fn=cmd_audit)
     p = sub.add_parser("acta", help="Acta signed receipts: export the issuer's witness as a receipt chain, or verify receipts against a JWK Set")

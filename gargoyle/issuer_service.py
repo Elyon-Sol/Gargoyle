@@ -44,6 +44,7 @@ it again when the call runs. The pending set is in memory: one instance.
 import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -102,6 +103,12 @@ ENV_CONSOLE_SCOPE = "GARGOYLE_ENTRA_SCOPE"           # default api://<last audie
 ENV_MAX_OPEN_HOLDS = "GARGOYLE_MAX_OPEN_HOLDS"       # holds one principal may have waiting at once
 ENV_DECLINE_LIMIT = "GARGOYLE_DECLINE_LIMIT"           # declines of one (principal, tool, path) within the window before the issuer stops asking; 0 disables
 ENV_DECLINE_WINDOW_HOURS = "GARGOYLE_DECLINE_WINDOW_HOURS"
+ENV_CONSOLE_ORIGINS = "GARGOYLE_CONSOLE_ORIGINS"   # comma-separated origins of consoles approvers run themselves (default: none)
+ENV_SERVED_CONSOLE = "GARGOYLE_SERVED_CONSOLE"     # "off": this service does not serve /approve; approvals come from local consoles
+ENV_ISSUER_ORIGIN = "GARGOYLE_ISSUER_ORIGIN"       # the address browsers use for this service, when a proxy stands in front of it
+CONSOLE_HEADER = "X-Gargoyle-Console"              # the console's report of its own hash: "sha256:<64 hex>"
+_CONSOLE_HASH = re.compile(r"sha256:([0-9a-f]{64})")
+_ORIGIN = re.compile(r"https?://[A-Za-z0-9.\-\[\]:]+")
 ENV_ALLOW_SELF_APPROVAL = "GARGOYLE_ALLOW_SELF_APPROVAL"   # "1": a person may release their own call (default: refused)
 DEFAULT_MAX_OPEN_HOLDS = 20
 DEFAULT_DECLINE_LIMIT = 2
@@ -176,6 +183,9 @@ def build_issuer_app(
     providers: Optional[List[Dict[str, Any]]] = None,
     release_max_auth_age: Optional[int] = None,
     console_oidc: Optional[Dict[str, Any]] = None,
+    console_origins: Optional[List[str]] = None,
+    served_console: bool = True,
+    issuer_origin: Optional[str] = None,
 ) -> FastAPI:
     """`on_hold(envelope, args)` is called once for every new hold (gargoyle.notify
     posts it to a webhook); it is notice, not admission, and its failure
@@ -201,6 +211,16 @@ def build_issuer_app(
     tenant_key_ids = set(tenant_key_ids) if tenant_key_ids is not None else None
     key_refreshed_at: list = [None]
     app = FastAPI(title="Gargoyle issuing service")
+    # Consoles the approvers run themselves post from another origin. Only the
+    # origins named are answered; with none named nothing changes. Bearer
+    # tokens only: credentials (cookies) are never allowed across origins.
+    allowed_origins = set(valid_console_origins(console_origins))
+    if issuer_origin is not None:
+        valid_console_origins([issuer_origin])
+    if allowed_origins:
+        from fastapi.middleware.cors import CORSMiddleware
+        app.add_middleware(CORSMiddleware, allow_origins=sorted(allowed_origins), allow_credentials=False,
+                           allow_methods=["GET", "POST"], allow_headers=["authorization", "content-type", CONSOLE_HEADER.lower()])
     # Everything a human may be in the middle of acting on lives in the hold
     # store (gargoyle.holdstore): SQLite on disk in a deployment, memory in tests.
     store = hold_store if hold_store is not None else HoldStore(None)
@@ -749,6 +769,24 @@ def build_issuer_app(
             return plan is not None and len(app.state.grants.get(arid, [])) >= _plan_terms(plan)["required"]
         return len(app.state.grants.get(arid, [])) >= approval_terms(env)["required"]
 
+    def _console(request: Request) -> Dict[str, Any]:
+        """Where a posted grant's signing page came from, as this service saw
+        it (gargoyle-witness/5; docs/design-console-trust.md 4.2). The origin
+        is the browser's word, which page script cannot set; the hash is the
+        console's word about itself; the class is this service's reading of
+        the origin. From the request's headers only, never its body. None of
+        it shows what the approver saw."""
+        out: Dict[str, Any] = {}
+        origin = request.headers.get("origin")
+        if isinstance(origin, str) and origin and len(origin) <= 300:
+            own = {"%s://%s" % (request.url.scheme, request.headers.get("host", ""))} | ({issuer_origin} if issuer_origin else set())
+            out["console_origin"] = origin
+            out["console_origin_class"] = "issuer" if origin in own else ("listed" if origin in allowed_origins else "other")
+        reported = _CONSOLE_HASH.fullmatch(request.headers.get(CONSOLE_HEADER) or "")
+        if reported:
+            out["console_sha256"] = reported.group(1)
+        return out
+
     @app.post("/grants")
     async def post_grant(request: Request, authorization: Optional[str] = Header(default=None)):
         who = authenticate(authorization)
@@ -756,6 +794,7 @@ def build_issuer_app(
             grant = await request.json()
         except Exception:
             raise _refuse(400, REF_ISSUER_BAD_REQUEST)
+        console = _console(request)
         arid = grant.get("approval_request_id") if isinstance(grant, dict) else None
         env = app.state.pending.get(arid) if isinstance(arid, str) else None
         plan = app.state.pending_plans.get(arid) if isinstance(arid, str) else None
@@ -766,7 +805,7 @@ def build_issuer_app(
             # unknown key trying to release a hold belongs in the witness.
             kid = grant.get("approver_key_id")
             event("grant_refused", approval_request_id=arid, reason=reason, **({"approver": kid} if isinstance(kid, str) else {}),
-                  posted_by=who["principal"], posted_by_id=who["subject_id"], **_signed_in(who), **_age_rule(kid), **_about(arid))
+                  posted_by=who["principal"], posted_by_id=who["subject_id"], **_signed_in(who), **_age_rule(kid), **_about(arid), **console)
             return {"accepted": False, "reason": reason}
         if datetime.fromisoformat((env or plan)["not_after"]) <= now():
             # An expired hold can never be released: the executor refuses the
@@ -848,7 +887,7 @@ def build_issuer_app(
         event("granted", approval_request_id=arid, approver=grant["approver_key_id"], **signer, meaning="approval", **_signed_in(who),
               **_age_rule(grant["approver_key_id"]),
               collected=len(have), required=terms["required"],
-              hold_kind="plan" if plan else "receipt", **({"roles": sorted(roles_held)} if terms.get("roles") else {}), **_about(arid))
+              hold_kind="plan" if plan else "receipt", **({"roles": sorted(roles_held)} if terms.get("roles") else {}), **_about(arid), **console)
         return {"accepted": True, "reason": g["reason"], "collected": len(have), "required": terms["required"],
                 "complete": len(have) >= terms["required"]}
 
@@ -1079,10 +1118,14 @@ def build_issuer_app(
 
     @app.get("/approve")
     async def approve_page():
+        if not served_console:
+            raise HTTPException(status_code=404)      # approvals are made from consoles the approvers run (GARGOYLE_SERVED_CONSOLE=off)
         return Response((STATIC / "approve.html").read_bytes(), media_type="text/html; charset=utf-8")
 
     @app.get("/approve.js")
     async def approve_script():
+        if not served_console:
+            raise HTTPException(status_code=404)
         return Response((STATIC / "approve.js").read_bytes(), media_type="text/javascript; charset=utf-8")
 
     app.state.record_pin = None
@@ -1154,6 +1197,18 @@ def _software_version() -> str:
         return version("gargoyle-receipts")
     except Exception:
         return "unknown"
+
+
+def valid_console_origins(origins: Any) -> List[str]:
+    """The console origins a service will answer across origins: each a bare
+    scheme://host[:port], named exactly. No wildcard, no path, no "null":
+    the list says which pages may post a grant with a person's token."""
+    out: List[str] = []
+    for o in origins or []:
+        if not isinstance(o, str) or not _ORIGIN.fullmatch(o):
+            raise ValueError("not a console origin (want scheme://host[:port], exactly): %r" % (o,))
+        out.append(o)
+    return out
 
 
 def _decided_by(decision: Any) -> Dict[str, Any]:
@@ -1374,6 +1429,9 @@ def app_from_env() -> FastAPI:
         decline_limit=int(os.environ.get(ENV_DECLINE_LIMIT, DEFAULT_DECLINE_LIMIT)),
         decline_window_hours=float(os.environ.get(ENV_DECLINE_WINDOW_HOURS, DEFAULT_DECLINE_WINDOW_HOURS)),
         allow_self_approval=os.environ.get(ENV_ALLOW_SELF_APPROVAL, "").strip().lower() in ("1", "true", "yes"),
+        console_origins=[o.strip() for o in os.environ.get(ENV_CONSOLE_ORIGINS, "").split(",") if o.strip()] or None,
+        served_console=os.environ.get(ENV_SERVED_CONSOLE, "").strip().lower() not in ("off", "0", "false", "no"),
+        issuer_origin=os.environ.get(ENV_ISSUER_ORIGIN, "").strip() or None,
         witness=(WitnessLog(os.environ["GARGOYLE_WITNESS_PATH"], Ed25519PrivateKey.from_private_bytes(bytes.fromhex(required[ENV_ISSUER_KEY_HEX])),
                             required[ENV_ISSUER_KEY_ID], start_fields=start_fields) if os.environ.get("GARGOYLE_WITNESS_PATH") else None),
         log_events=(lambda e: sys.stderr.write(json.dumps(e, sort_keys=True) + "\n")) if os.environ.get("GARGOYLE_LOG_JSON") else None,
