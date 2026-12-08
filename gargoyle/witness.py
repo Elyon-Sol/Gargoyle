@@ -66,8 +66,9 @@ class WitnessLog:
     """Append-only, one JSON line per event, each signed by the issuer."""
 
     def __init__(self, path: Optional[str], signing_key: Any, key_id: str, *,
-                 start_fields: Optional[Dict[str, Any]] = None) -> None:
+                 start_fields: Optional[Dict[str, Any]] = None, clock: Any = None) -> None:
         self.path = Path(path) if path else None
+        self._clock = clock or (lambda: datetime.now(timezone.utc))     # a fixed clock recomputes the conformance vectors
         self._key, self._kid = signing_key, key_id
         self._lock = threading.Lock()
         self._seq = 0
@@ -93,7 +94,7 @@ class WitnessLog:
     def record(self, event: str, **fields: Any) -> Dict[str, Any]:
         with self._lock:
             entry: Dict[str, Any] = {"witness_version": WITNESS_VERSION, "seq": self._seq + 1, "prev_sha256": self._tail,
-                                     "at": datetime.now(timezone.utc).isoformat(), "event": event, **fields}
+                                     "at": self._clock().isoformat(), "event": event, **fields}
             entry["entry_sha256"] = entry_sha256(entry)
             entry["issuer_key_id"] = self._kid
             region = {k: v for k, v in entry.items() if k != "issuer_signature"}
