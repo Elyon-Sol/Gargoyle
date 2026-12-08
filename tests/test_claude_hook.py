@@ -153,6 +153,19 @@ def test_a_write_no_person_released_leaves_no_file_content_beside_the_log(tmp_pa
     assert list(snap.iterdir()) == []
 
 
+def test_the_hook_keeps_snapshots_where_its_configuration_says_or_not_at_all(tmp_path, monkeypatch):
+    out, project, env, state, client = deployment(tmp_path, monkeypatch)
+    beside_the_log = Path(env["GARGOYLE_MCP_AUDIT_LOG"]).parent / "snapshots"
+    assert state().snapshots.dir == beside_the_log                       # the default
+    env["GARGOYLE_MCP_SNAPSHOT_DIR"] = str(tmp_path / "elsewhere")
+    assert state().snapshots.dir == tmp_path / "elsewhere"
+    target = project / "notes.txt"; target.write_text("before\n")
+    decide(event(PRE, "Write", {"file_path": str(target), "content": "after\n"}, "toolu_w"), state(), final=True)
+    assert len(list((tmp_path / "elsewhere").glob("*.json"))) == 1 and not beside_the_log.exists()
+    env["GARGOYLE_MCP_SNAPSHOT_DIR"] = "none"                            # undo off: nothing of any file is kept
+    assert state().snapshots is None
+
+
 def test_run_hook_reads_the_event_and_denies_when_the_issuer_is_unreachable(tmp_path, monkeypatch):
     out, project, env, state, client = deployment(tmp_path, monkeypatch)
     stdin = io.StringIO(json.dumps(event(PRE, "Bash", {"command": "ls"})))

@@ -182,7 +182,7 @@ def _allow(final: bool, note: str) -> Dict[str, Any]:
 def _state_from_env(env: Dict[str, str], *, http: Any = None, sleep=None) -> Any:
     """A ServerState from middleware.env's variables, as the MCP gate builds
     its own, with the Claude Code adapter in place of the filesystem one."""
-    from gargoyle.mcp_server import (ENV_ADAPTER_SPEC, ENV_AUDIT_LOG, ENV_STATE_PROBE, ServerState,
+    from gargoyle.mcp_server import (ENV_ADAPTER_SPEC, ENV_AUDIT_LOG, ENV_SNAPSHOT_DIR, ENV_STATE_PROBE, ServerState,
                                      config_from_env, issuer_client_from_env)
     saved = dict(os.environ)
     os.environ.update(env)
@@ -197,7 +197,8 @@ def _state_from_env(env: Dict[str, str], *, http: Any = None, sleep=None) -> Any
         probe = env.get(ENV_STATE_PROBE) or "claude-code"
         adapter: Any = ClaudeCodeAdapter() if probe == "claude-code" else probe
         state = ServerState(config, issuer_client=client, audit_log=env.get(ENV_AUDIT_LOG) or None,
-                            state_probe=adapter, adapter_spec=env.get(ENV_ADAPTER_SPEC) or None)
+                            state_probe=adapter, adapter_spec=env.get(ENV_ADAPTER_SPEC) or None,
+                            snapshot_dir=env.get(ENV_SNAPSHOT_DIR) or None)      # as the MCP gate reads it: a folder, or "none"
         state.client = "claude-code"
         return state
     finally:
