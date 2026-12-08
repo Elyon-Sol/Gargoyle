@@ -100,28 +100,37 @@ class SnapshotStore:
         if data is not None:
             blob = self.dir / (key + ".bin")
             if not blob.exists():
-                blob.write_bytes(data)
-                try:
-                    os.chmod(blob, stat.S_IRUSR | stat.S_IWUSR)
-                except OSError:
-                    pass
+                self._write_private(blob, data)
         meta = {"decision_id": decision_id, "tool": tool, "args": args, "ref": description["ref"], "pre_state_sha256": key,
                 "existed": data is not None, "post_state_sha256": None, "at": datetime.now(timezone.utc).isoformat()}
-        (self.dir / (decision_id + ".json")).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        self._write_private(self.dir / (decision_id + ".json"), (json.dumps(meta, indent=2) + "\n").encode("utf-8"))
         return meta
+
+    @staticmethod
+    def _write_private(path: Path, data: bytes) -> None:
+        """Write a file only its owner can read: a snapshot is a file's
+        content and a sidecar holds a call's arguments."""
+        path.write_bytes(data)
+        try:
+            os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+        except OSError:
+            pass
 
     def record_post(self, decision_id: str, post_state_sha256: Optional[str], data: Optional[bytes] = None) -> None:
         """The state the call left: its hash in the sidecar, its bytes under
-        that hash (an adapter may need both snapshots to compose the undo)."""
+        that hash (an adapter may need both snapshots to compose the undo).
+        Only for a call that has a sidecar, that is, one a person released:
+        a call allowed by rule cannot be undone, so its content is not kept."""
         p = self.dir / (decision_id + ".json")
-        if p.exists():
-            meta = json.loads(p.read_text(encoding="utf-8"))
-            meta["post_state_sha256"] = post_state_sha256
-            p.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        if not p.exists():
+            return
+        meta = json.loads(p.read_text(encoding="utf-8"))
+        meta["post_state_sha256"] = post_state_sha256
+        self._write_private(p, (json.dumps(meta, indent=2) + "\n").encode("utf-8"))
         if data is not None and post_state_sha256:
             blob = self.dir / (post_state_sha256 + ".bin")
             if not blob.exists():
-                blob.write_bytes(data)
+                self._write_private(blob, data)
 
     def sidecars(self) -> List[Dict[str, Any]]:
         if not self.dir.exists():

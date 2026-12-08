@@ -136,6 +136,23 @@ def test_observe_mode_holds_nothing_and_records_everything(tmp_path, monkeypatch
     assert _pending_for(state())._read()["toolu_1"]["grant"] is None
 
 
+def test_a_write_no_person_released_leaves_no_file_content_beside_the_log(tmp_path, monkeypatch):
+    # Observe mode: the write is allowed by default and recorded. It cannot be
+    # undone, so nothing of the file is kept (2026-12-08: the store held the
+    # after-state of every allowed write, credentials included).
+    out, project, env, state, client = deployment(tmp_path, monkeypatch, observe=True)
+    target = project / "notes.txt"; target.write_text("before\n")
+    args = {"file_path": str(target), "content": "a secret\n"}
+    snap = Path(env["GARGOYLE_MCP_AUDIT_LOG"]).parent / "snapshots"
+    snap.mkdir()                      # as on a gate that has held a call before: the store exists
+    decide(event(PRE, "Write", args, "toolu_w"), state())
+    target.write_text("a secret\n")
+    decide(event(POST, "Write", args, "toolu_w", tool_response={"type": "update"}), state())
+    entries = [json.loads(l) for l in Path(env["GARGOYLE_MCP_AUDIT_LOG"]).read_text().splitlines()]
+    assert entries[-1]["kind"] == "honored" and entries[-1]["execution"]["post_state_sha256"]     # the hashes are still evidence
+    assert list(snap.iterdir()) == []
+
+
 def test_run_hook_reads_the_event_and_denies_when_the_issuer_is_unreachable(tmp_path, monkeypatch):
     out, project, env, state, client = deployment(tmp_path, monkeypatch)
     stdin = io.StringIO(json.dumps(event(PRE, "Bash", {"command": "ls"})))
