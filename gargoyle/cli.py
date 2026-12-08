@@ -683,6 +683,30 @@ def cmd_console(args) -> int:
     return 0
 
 
+def _prior_tail_report(what: str, entries, prior, verified: bool) -> int:
+    """Say whether a chain extends the tail hash noted at an earlier audit.
+    0 when it does or none was given; 1 when it does not, or when the chain
+    did not verify (a broken chain shows nothing about its past); 2 when
+    what was given is not a hash."""
+    if not prior:
+        return 0
+    from gargoyle.witness import chain_extends
+    try:
+        r = chain_extends(entries, prior)
+    except ValueError as exc:
+        print("%s: %s" % (what, exc), file=sys.stderr)
+        return 2
+    if not verified:
+        print("  FINDING PRIOR_TAIL_UNPROVEN       the %s did not verify, so it cannot show that it extends the tail noted earlier" % what)
+        return 1
+    if not r["extends"]:
+        print("  FINDING %-25s the %s does not contain the tail noted earlier (%s): rewritten, truncated or another file"
+              % (r["reason"], what, prior[:16]))
+        return 1
+    print("%s extends the tail noted earlier (seq %s); %d entries since" % (what, r["seq"], r["since"]))
+    return 0
+
+
 def read_console_hashes(path: str) -> set:
     """An assessor's list of known-good console hashes: one per line, 64 hex
     digits with or without a leading "sha256:"; blank lines and # comments
@@ -1057,6 +1081,15 @@ def cmd_audit(args) -> int:
                      ("; known approver(s) whose listed key does not verify the grant: %s" % ", ".join(stale)) if stale else "", out))
         rc = 0 if v["accepted"] else 1
         entries = read_log(args.log)
+        # The chain is the hashes and their order. An entry whose receipt fails a check of
+        # its own (an expired signature) is a finding above; it does not break the chain.
+        from gargoyle.evidence import REF_EVIDENCE_CHAIN_BROKEN, REF_EVIDENCE_HASH_MISMATCH, REF_EVIDENCE_MALFORMED, REF_EVIDENCE_UNCHAINED
+        chain_ok = not any(r["reason"] in (REF_EVIDENCE_CHAIN_BROKEN, REF_EVIDENCE_HASH_MISMATCH, REF_EVIDENCE_MALFORMED, REF_EVIDENCE_UNCHAINED)
+                           for r in v["entries"])
+        prior_rc = _prior_tail_report("evidence log", entries, args.prior_log_tail, chain_ok)
+        if prior_rc == 2:
+            return 2
+        rc = rc or prior_rc
         if args.summary:
             _audit_summary(v["entries"], entries)
             from gargoyle.sidedoors import report_path
@@ -1080,6 +1113,10 @@ def cmd_audit(args) -> int:
             from gargoyle.witness import read_witness, verify_witness
             w = verify_witness(read_witness(args.witness), issuer_public_keys=trust["issuer_public_keys"])
             print("witness: %d entries, %s, tail %s" % (w["count"], w["reason"], w["tail_sha256"][:16]))
+            prior_rc = _prior_tail_report("witness", read_witness(args.witness), args.prior_witness_tail, w["accepted"])
+            if prior_rc == 2:
+                return 2
+            rc = rc or prior_rc
             principal = next((e.get("principal") for e in entries if isinstance(e, dict) and e.get("principal")), None)
             target = next((e["receipt"].get("target_url") for e in entries
                            if isinstance(e, dict) and isinstance(e.get("receipt"), dict) and e["receipt"].get("target_url")), None)
@@ -1304,6 +1341,8 @@ def main(argv=None) -> int:
     p.add_argument("--check-tree", metavar="DIR", help="verify every gated file under DIR is as the gate left it")
     p.add_argument("--summary", action="store_true", help="after the rows: calls by principal and tool with outcomes, releases, clients")
     p.add_argument("--out", default="gargoyle-deploy", help="folder with public-keys.json and approvers.json (default: gargoyle-deploy, else the log's own folder)")
+    p.add_argument("--prior-log-tail", metavar="HASH", help="the evidence log's tail hash noted at an earlier audit (16 hex digits or more): fail unless today's log extends it")
+    p.add_argument("--prior-witness-tail", metavar="HASH", help="with --witness: the witness's tail hash noted at an earlier audit: fail unless today's witness extends it")
     p.add_argument("--console-hashes", metavar="FILE", help="with --witness: an assessor's list of known-good console hashes, one per line; a release under any other is a finding that fails the audit")
     p.add_argument("--require-local-console", action="store_true", help="with --witness: a release signed from the issuer's own page, or with no origin recorded, fails the audit")
     p.add_argument("--issuer", metavar="URL", help="fetch the issuer's keys and every approver key it has seen (GET /keys, /approvers/audit) instead of relying on a copied approvers.json")

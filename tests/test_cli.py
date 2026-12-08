@@ -115,6 +115,14 @@ def test_init_for_a_windows_client_and_audit_log_verification(tmp_path, monkeypa
     assert "4 entries (3 honored, 1 refused), 0 failed; chain EVIDENCE_VERIFIED" in out_text
     assert out_text.count(" ok ") == 4 and "refused  delete_file" in out_text
     assert "ENTRY_VERIFIED (DESTRUCTIVE_TOOL)" in out_text
+    # The tail noted at an earlier audit is still in the chain; a hash that was never in it is not.
+    first = json.loads(log.read_text().splitlines()[0])["entry_sha256"]
+    assert main(["audit", "--log", str(log), "--out", str(out), "--prior-log-tail", first[:16]]) == 0
+    assert "evidence log extends the tail noted earlier (seq 1); 3 entries since" in capsys.readouterr().out
+    assert main(["audit", "--log", str(log), "--out", str(out), "--prior-log-tail", "cd" * 32]) == 1
+    assert "PRIOR_TAIL_NOT_FOUND" in capsys.readouterr().out
+    assert main(["audit", "--log", str(log), "--out", str(out), "--prior-log-tail", "not-a-hash"]) == 2
+    capsys.readouterr()
     # A tampered entry is caught, and the hash-chain names it: editing the
     # execution receipt inside entry 2 changes its hash.
     lines = log.read_text().splitlines(); e = json.loads(lines[1]); e["execution"]["outputs_sha256"] = "0" * 64
@@ -122,6 +130,9 @@ def test_init_for_a_windows_client_and_audit_log_verification(tmp_path, monkeypa
     assert main(["audit", "--log", str(log), "--out", str(out)]) == 1
     out_text = capsys.readouterr().out
     assert "1 failed" in out_text and "REF_EVIDENCE_HASH_MISMATCH" in out_text
+    # A chain with a broken entry cannot show that it extends anything, though the noted hash is still in the file.
+    assert main(["audit", "--log", str(log), "--out", str(out), "--prior-log-tail", first]) == 1
+    assert "PRIOR_TAIL_UNPROVEN" in capsys.readouterr().out
     # An audit that has already failed still says where the releases were signed
     # (found by running it on a real log, 2026-12-08: the console report was skipped).
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

@@ -219,6 +219,33 @@ def decided_counts(entries: Iterable[Any], decision_ids: Optional[Iterable[str]]
     return out
 
 
+def chain_extends(entries: Iterable[Any], prior_tail: Any) -> Dict[str, Any]:
+    """Does this chain contain the tail hash noted at an earlier audit? For a
+    witness or an evidence log; both chain by `entry_sha256` and
+    `prev_sha256`. `prior_tail` is the hash, or at least its first 16 hex
+    digits (what `gargoyle audit` prints). Found as an entry's own hash, or
+    as the hash the file's first entry names before it (a rotated file):
+    {"extends": True, "seq": that entry's seq, "since": entries after it}.
+    Otherwise {"extends": False, "reason": PRIOR_TAIL_NOT_FOUND or
+    PRIOR_TAIL_AMBIGUOUS}. This reads the file only: it means what it says
+    when the chain itself verified, which the caller checks."""
+    if not isinstance(prior_tail, str) or not (16 <= len(prior_tail) <= 64) or any(c not in "0123456789abcdefABCDEF" for c in prior_tail):
+        raise ValueError("a prior tail is a SHA-256 hash, or at least its first 16 hex digits")
+    want = prior_tail.lower()
+    rows = [e for e in entries if isinstance(e, dict) and isinstance(e.get("entry_sha256"), str)]
+    hits = [(i, e) for i, e in enumerate(rows) if e["entry_sha256"].startswith(want)]
+    if len(hits) > 1:
+        return {"extends": False, "reason": "PRIOR_TAIL_AMBIGUOUS"}
+    if hits:
+        i, e = hits[0]
+        return {"extends": True, "seq": e.get("seq"), "since": len(rows) - i - 1}
+    first = rows[0] if rows else None
+    if first is not None and isinstance(first.get("prev_sha256"), str) and first["prev_sha256"].startswith(want) \
+            and isinstance(first.get("seq"), int):
+        return {"extends": True, "seq": first["seq"] - 1, "since": len(rows)}
+    return {"extends": False, "reason": "PRIOR_TAIL_NOT_FOUND"}
+
+
 def read_witness(path: str) -> List[Any]:
     out: List[Any] = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
