@@ -252,7 +252,8 @@ def build_issuer_app(
         current = registry.revoked_entries()
         marks = _revoked_marks(current)
         for upn, _key, _at in sorted(marks - app.state.revoked_seen, key=lambda m: (m[0], m[2] or "")):
-            event("revoked", approver=upn, by=current[upn].get("revoked_by"), revoked_at=current[upn].get("revoked_at"))
+            event("revoked", approver=upn, by=current[upn].get("revoked_by"), revoked_at=current[upn].get("revoked_at"),
+                  **_key_named(_key))
         app.state.revoked_seen = marks
 
     def approver_keys() -> Dict[str, Any]:
@@ -496,9 +497,12 @@ def build_issuer_app(
         # rule" and not as a tool name.
         asked = {"summary": describe_hold(body["tool"], body["args"], state)["sentence"],
                  "request": request_fields(body["tool"], body["args"])}
+        # How the policy came to its answer (gargoyle-witness/5): from the
+        # decision object the policy returned, never from the request.
+        how = _decided_by(result.decision)
         if result.envelope is None:
             event("refused", principal=who["principal"], **_ids(who), tool=body["tool"], reason=result.decision.reason,
-                  target_url=body["target_url"], policy=policy.pin(), **asked)
+                  target_url=body["target_url"], policy=policy.pin(), **asked, **how)
             return {"issued": False, "reason": result.decision.reason}
         covered = False
         plan_id = body.get("plan_id")
@@ -535,7 +539,7 @@ def build_issuer_app(
             # declined move of a named file a quarter later.
             about = asked
         event("issued", principal=who["principal"], **_ids(who), tool=body["tool"], held=bool(result.envelope["requires_approval"]),
-              **({"oid": who["oid"]} if who.get("oid") else {}), **about,
+              **({"oid": who["oid"]} if who.get("oid") else {}), **about, **how,
               policy=result.envelope["policy"],      # which policy version decided; since gargoyle-witness/2 (the Acta export reads it)
               target_url=body["target_url"],         # one issuer, several gates: an audit of one gate's log skips the others' receipts
               covered=covered, state_bound=state is not None,   # whether the receipt binds the target's state (asked by the 2026-11-01 soak)
@@ -960,7 +964,8 @@ def build_issuer_app(
         if who["principal"] in registry and not _same_person(who["principal"], who):
             # The name is enrolled to someone else. No signature from the old
             # key changes that; the operator revokes the old binding first.
-            event("enroll_refused", approver=who["principal"], reason=REF_ISSUER_SUBJECT_MISMATCH, approver_id=who["subject_id"], oid=who.get("oid"))
+            event("enroll_refused", approver=who["principal"], reason=REF_ISSUER_SUBJECT_MISMATCH, approver_id=who["subject_id"], oid=who.get("oid"),
+                  **_key_named(body["public_key_hex"]))
             raise _refuse(409, REF_ISSUER_SUBJECT_MISMATCH)
         current = registry.public_hex().get(who["principal"])
         if current is not None and current != body["public_key_hex"]:
@@ -969,7 +974,8 @@ def build_issuer_app(
             # signature over it (`supersede_signature`), or after the operator
             # revoked the first (`gargoyle approvers revoke <upn>`).
             if not _supersedes(current, body.get("supersede_signature"), body["public_key_hex"]):
-                event("enroll_refused", approver=who["principal"], reason=REF_ISSUER_KEY_ENROLLED, approver_id=who["subject_id"], oid=who.get("oid"))
+                event("enroll_refused", approver=who["principal"], reason=REF_ISSUER_KEY_ENROLLED, approver_id=who["subject_id"], oid=who.get("oid"),
+                      **_key_named(body["public_key_hex"]))
                 raise _refuse(409, REF_ISSUER_KEY_ENROLLED)
         try:
             result = registry.enroll(who["principal"], body["public_key_hex"], now=now(), oid=who.get("oid"), tid=who.get("tid"),
@@ -977,10 +983,11 @@ def build_issuer_app(
         except RevokedKeyError:
             # A revoked key stays revoked, whoever offers it; the console
             # generates a fresh one on this answer.
-            event("enroll_refused", approver=who["principal"], reason=REF_ISSUER_KEY_REVOKED, approver_id=who["subject_id"], oid=who.get("oid"))
+            event("enroll_refused", approver=who["principal"], reason=REF_ISSUER_KEY_REVOKED, approver_id=who["subject_id"], oid=who.get("oid"),
+                  **_key_named(body["public_key_hex"]))
             raise _refuse(409, REF_ISSUER_KEY_REVOKED)
         event("enrolled", approver=who["principal"], approver_id=who["subject_id"], **({"approver_name": who["name"]} if who.get("name") else {}),
-              replaced=result["replaced"], oid=who.get("oid"))
+              replaced=result["replaced"], oid=who.get("oid"), **_key_named(body["public_key_hex"]))
         return {"enrolled": True, "key_id": who["principal"], "replaced": result["replaced"]}
 
     @app.post("/approvers/revoke")
@@ -1000,9 +1007,10 @@ def build_issuer_app(
             raise _refuse(400, REF_ISSUER_BAD_REQUEST)
         if upn != who["principal"]:
             raise _refuse(403, REF_ISSUER_FORBIDDEN)
+        standing = registry.public_hex().get(upn)       # the key this revoke retires, read before it moves
         gone = registry.revoke(upn, revoked_by=who["principal"], now=now())
         if gone:
-            event("revoked", approver=upn, by=who["principal"], by_id=who["subject_id"])
+            event("revoked", approver=upn, by=who["principal"], by_id=who["subject_id"], **_key_named(standing))
             app.state.revoked_seen = _revoked_marks(registry.revoked_entries())   # witnessed here, not again on the next read
         return {"revoked": gone}
 
@@ -1148,12 +1156,41 @@ def _software_version() -> str:
         return "unknown"
 
 
-def witness_start_fields(issuers: List[str], max_auth_age: Optional[int]) -> Dict[str, Any]:
+def _decided_by(decision: Any) -> Dict[str, Any]:
+    """The witness members that say how the policy decided: `rule`, the index
+    of the rule that did, or `by_default` when no rule matched. A policy that
+    says neither (an engine, a test double) gets neither."""
+    rule = getattr(decision, "rule", None)
+    if isinstance(rule, int) and not isinstance(rule, bool) and rule >= 0:
+        return {"rule": rule}
+    if getattr(decision, "by_default", False) is True:
+        return {"by_default": True}
+    return {}
+
+
+def _key_named(public_key_hex: Any) -> Dict[str, Any]:
+    """`approver_public_key_hex` for an enrolment entry, when there is a key to name."""
+    return {"approver_public_key_hex": public_key_hex} if isinstance(public_key_hex, str) and public_key_hex else {}
+
+
+def witness_start_fields(issuers: List[str], max_auth_age: Optional[int], policy: Any = None) -> Dict[str, Any]:
     """What the witness's `started` entry says the service ran under: the
-    identity providers trusted, the software version, and the sign-in age
-    limit when one is set."""
-    return {"providers": list(issuers), "software_version": _software_version(),
-            **({"auth_max_age_seconds": max_auth_age} if max_auth_age else {})}
+    identity providers trusted, the software version, the sign-in age limit
+    when one is set, and, for a rules file, its default and how many rules
+    allow, hold and deny as the file stood at start (gargoyle-witness/5).
+    The file is read on every call, so later entries speak for themselves
+    through their own `rule` and `by_default`."""
+    fields = {"providers": list(issuers), "software_version": _software_version(),
+              **({"auth_max_age_seconds": max_auth_age} if max_auth_age else {})}
+    posture = getattr(policy, "posture", None)
+    try:
+        now_is = posture() if callable(posture) else None
+    except Exception:
+        now_is = None
+    if isinstance(now_is, dict) and now_is.get("default") in ("allow", "hold", "deny") and isinstance(now_is.get("rules"), dict):
+        fields["policy_default"] = now_is["default"]
+        fields["policy_rules"] = {a: int(now_is["rules"].get(a, 0)) for a in ("allow", "hold", "deny")}
+    return fields
 
 
 def release_max_auth_age_from_env(environ: Any) -> Optional[int]:
@@ -1293,8 +1330,6 @@ def app_from_env() -> FastAPI:
     console_oidc = console_oidc_from_env(os.environ, oidc_providers, max_auth_age=release_max_auth_age_from_env(os.environ))
     if console_oidc and tenant and os.environ.get(ENV_CONSOLE_CLIENT_ID):
         raise RuntimeError("the console signs in one way: set %s or %s, not both" % (ENV_OIDC_CLIENT_ID, ENV_CONSOLE_CLIENT_ID))
-    start_fields = witness_start_fields([p["issuer"] for p in oidc_providers] + ([ENTRA_ISSUER.format(tenant=tenant_id)] if tenant else []),
-                                        release_max_auth_age_from_env(os.environ))
     rules_path = os.environ.get(ENV_RULES_PATH)
     if rules_path:
         from gargoyle.rules import RulesPolicy
@@ -1305,6 +1340,8 @@ def app_from_env() -> FastAPI:
     else:
         raise RuntimeError("issuer service needs %s (a rules file) or %s + %s (OPA)"
                            % (ENV_RULES_PATH, ENV_OPA_URL, ENV_OPA_DECISION_PATH))
+    start_fields = witness_start_fields([p["issuer"] for p in oidc_providers] + ([ENTRA_ISSUER.format(tenant=tenant_id)] if tenant else []),
+                                        release_max_auth_age_from_env(os.environ), policy)
     approver = None
     if os.environ.get(ENV_APPROVER_KEY_ID) or os.environ.get(ENV_APPROVER_PUBLIC_KEY_HEX):
         if not (os.environ.get(ENV_APPROVER_KEY_ID) and os.environ.get(ENV_APPROVER_PUBLIC_KEY_HEX)):

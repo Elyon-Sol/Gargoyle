@@ -1030,6 +1030,14 @@ def cmd_audit(args) -> int:
             print("reconciled: %d issued by the issuer, %d in evidence, %d finding(s)%s"
                   % (r["issued"], r["evidence_with_receipt"], hard,
                      " (%d issued for other targets, not this gate's)" % r["issued_elsewhere"] if r.get("issued_elsewhere") else ""))
+            from gargoyle.witness import decided_counts
+            ids = {e["receipt"].get("decision_id") for e in entries if isinstance(e, dict) and isinstance(e.get("receipt"), dict)}
+            how = decided_counts(read_witness(args.witness), ids)
+            if how["by_rule"] or how["by_default"]:
+                print("decided: %d by a rule, %d by the policy's default (no rule matched)%s"
+                      % (how["by_rule"], how["by_default"],
+                         ", %d not stated (issued before gargoyle-witness/5, or by a policy that does not say)" % how["not_stated"]
+                         if how["not_stated"] else ""))
             rc = rc or (0 if (w["accepted"] and r["accepted"]) else 1)
         if args.check_tree:
             # Every file the gate wrote must still be as the gate left it.

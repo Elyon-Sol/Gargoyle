@@ -47,6 +47,7 @@ import re
 from gargoyle.globs import comparable, glob_match, is_pathlike
 import hashlib
 import json
+from dataclasses import replace
 from typing import Any, Dict, Mapping, Optional
 
 from gargoyle.policy import ELIGIBLE, Decision, refuse
@@ -278,7 +279,7 @@ def decide_rules_pattern(doc: Dict[str, Any], interaction: Mapping[str, Any]) ->
 def decide_rules(doc: Dict[str, Any], interaction: Mapping[str, Any]) -> Decision:
     """The decision for `interaction` under a validated rules document."""
     tool = interaction.get("tool")
-    for rule in doc["rules"]:
+    for index, rule in enumerate(doc["rules"]):
         if not _any_match(tool, rule["tools"]):
             continue
         if "principals" in rule and not _any_match(interaction.get("principal"), rule["principals"]):
@@ -293,16 +294,16 @@ def decide_rules(doc: Dict[str, Any], interaction: Mapping[str, Any]) -> Decisio
             continue
         action = rule["action"]
         if action == "deny":
-            return refuse(rule.get("reason", RULE_DENIED))
+            return replace(refuse(rule.get("reason", RULE_DENIED)), rule=index)
         if action == "hold":
             return Decision(ELIGIBLE, None, True, rule.get("approvals", 1),
                             tuple(rule["approvers"]) if "approvers" in rule else None, rule.get("plan", True),
-                            tuple(rule["approver_roles"]) if "approver_roles" in rule else None)
-        return Decision(ELIGIBLE)
+                            tuple(rule["approver_roles"]) if "approver_roles" in rule else None, rule=index)
+        return Decision(ELIGIBLE, rule=index)
     default = doc.get("default", "deny")
     if default == "deny":
-        return refuse(RULE_DENIED)
-    return Decision(ELIGIBLE, None, default == "hold")
+        return replace(refuse(RULE_DENIED), by_default=True)
+    return Decision(ELIGIBLE, None, default == "hold", by_default=True)
 
 
 class RulesPolicy:
@@ -322,6 +323,19 @@ class RulesPolicy:
     def pin(self) -> Dict[str, str]:
         raw, _ = self._load()
         return {"policy_id": RULES_POLICY_ID, "policy_sha256": hashlib.sha256(raw).hexdigest()}
+
+    def posture(self) -> Optional[Dict[str, Any]]:
+        """What the file says now, for the witness's `started` entry: its
+        default and how many rules allow, hold and deny. None when the file
+        cannot be read or is not a valid rules file."""
+        try:
+            _, doc = self._load()
+            if validate_rules(doc) is not None:
+                return None
+            counts = {a: sum(1 for r in doc["rules"] if r["action"] == a) for a in ("allow", "hold", "deny")}
+            return {"default": doc.get("default", "deny"), "rules": counts}
+        except Exception:
+            return None
 
     def decide(self, target_url: str, interaction: Mapping[str, Any]) -> Decision:
         try:
